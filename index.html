@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#4FA3E3">
+    <title>Duitku v1.3 - Keuangan Pribadi & Keluarga</title>
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* === BAGIAN 2: TAMPILAN, WARNA, DAN IKON (Sesuai PRD v1.3) === */
+        :root {
+            --primary: #4FA3E3; --primary-light: rgba(79, 163, 227, 0.15);
+            --success: #5DD39E; --success-light: rgba(93, 211, 158, 0.15);
+            --warning: #FFB55A; --warning-light: rgba(255, 181, 90, 0.15);
+            --danger: #F26D6D; --danger-light: rgba(242, 109, 109, 0.15);
+            --purple: #B79CED; --purple-light: rgba(183, 156, 237, 0.15);
+            --bg: #F4F6F9; --surface: #FFFFFF;
+            --text-main: #1F2937; --text-muted: #6B7280;
+            --radius-card: 16px; --radius-btn: 12px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg); color: var(--text-main); display: flex; justify-content: center; min-height: 100vh; }
+        #app { width: 100%; max-width: 480px; background-color: var(--bg); min-height: 100vh; position: relative; padding-bottom: 96px; overflow-x: hidden; box-shadow: 0 0 25px rgba(0,0,0,0.06); }
+
+        /* Desktop Sidebar Layout (Bagian 2.1 & 2.5 PRD) */
+        .desktop-sidebar { display: none; }
+        @media (min-width: 900px) {
+            body { justify-content: flex-start; }
+            .desktop-sidebar {
+                display: flex; flex-direction: column; width: 260px; background: var(--surface);
+                border-right: 1px solid #E2E8F0; padding: 24px 16px; position: fixed; top: 0; bottom: 0; left: 0; z-index: 50;
+            }
+            .sidebar-brand { font-size: 22px; font-weight: 800; color: var(--primary); padding: 0 12px 24px 12px; display: flex; align-items: center; gap: 10px; }
+            .sidebar-item { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; color: var(--text-muted); cursor: pointer; transition: 0.2s; margin-bottom: 6px; }
+            .sidebar-item:hover, .sidebar-item.active { background: var(--primary-light); color: var(--primary); }
+            #app { margin-left: 260px; max-width: calc(100% - 260px); padding-bottom: 40px; box-shadow: none; }
+            .bottom-nav { display: none !important; }
+            .page-view { max-width: 960px; margin: 0 auto; }
+        }
+
+        /* === SISTEM KEAMANAN (Login PIN & Offline Badge) === */
+        #loginScreen { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--surface); z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px; text-align: center; }
+        .avatar-grid { display: flex; gap: 16px; margin: 20px 0; flex-wrap: wrap; justify-content: center; }
+        .avatar-option { width: 76px; height: 76px; border-radius: 50%; background: var(--bg); display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 30px; cursor: pointer; border: 3px solid transparent; transition: 0.2s; }
+        .avatar-option.selected { border-color: var(--primary); background: var(--primary-light); transform: scale(1.05); }
+        .pin-dots { display: flex; gap: 12px; margin: 20px 0; }
+        .pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--primary); background: transparent; transition: 0.2s; }
+        .pin-dot.filled { background: var(--primary); }
+        .keypad { display: grid; grid-template-columns: repeat(3, 72px); gap: 16px; margin-top: 10px; }
+        .key-btn { width: 72px; height: 72px; border-radius: 50%; background: var(--bg); border: none; font-size: 24px; font-weight: 700; color: var(--text-main); cursor: pointer; display: flex; justify-content: center; align-items: center; transition: background 0.2s; }
+        .key-btn:active { background: var(--primary-light); }
+
+        #offlineBadge { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); background: var(--warning); color: white; padding: 6px 14px; border-radius: 20px; font-size: 11px; font-weight: 700; z-index: 9000; display: none; align-items: center; gap: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); cursor: pointer; }
+
+        /* === HEADER & NAVIGATION SPA === */
+        header { background-color: var(--surface); padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; border-radius: 0 0 24px 24px; box-shadow: 0 4px 12px rgba(0,0,0,0.03); position: sticky; top: 0; z-index: 10; }
+        .user-info { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+        .avatar { width: 48px; height: 48px; background-color: var(--primary-light); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 24px; overflow: hidden; }
+        .user-text h1 { font-size: 16px; font-weight: 700; }
+        .user-text p { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+        .header-actions { display: flex; gap: 12px; align-items: center; }
+        .notif-bell { position: relative; cursor: pointer; font-size: 28px; color: var(--primary); }
+        .notif-badge { position: absolute; top: 0; right: -2px; width: 12px; height: 12px; background: var(--danger); border-radius: 50%; border: 2px solid var(--surface); }
+
+        .page-view { display: none; padding: 20px; flex-direction: column; gap: 20px; animation: fadeIn 0.3s ease; }
+        .page-view.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* === KOMPONEN UI UTAMA === */
+        .card { background-color: var(--surface); border-radius: var(--radius-card); padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.02); }
+        .section-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+        .balance-card { background: linear-gradient(135deg, var(--primary), #3b88c3); color: white; position: relative; overflow: hidden; }
+        .balance-card h2 { font-size: 32px; font-weight: 800; margin-top: 4px; letter-spacing: -1px; }
+
+        .budget-card .amount { font-size: 24px; font-weight: 800; color: var(--success); }
+        .progress-bar-bg { height: 12px; background-color: var(--bg); border-radius: 12px; overflow: hidden; margin: 12px 0 8px 0; }
+        .progress-bar-fill { height: 100%; width: 0%; background-color: var(--success); transition: width 0.4s ease, background-color 0.4s ease; }
+        .timer-badge { background: var(--warning-light); color: #d97706; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+
+        .item-list { display: flex; flex-direction: column; gap: 12px; }
+        .item-row { display: flex; align-items: center; gap: 16px; padding: 14px; border-radius: 12px; background-color: var(--bg); cursor: pointer; transition: 0.2s; border: 1px solid transparent; }
+        .item-row:active { border-color: var(--primary); transform: scale(0.99); }
+        .item-icon { width: 48px; height: 48px; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 24px; flex-shrink: 0; }
+        .item-details { flex: 1; min-width: 0; }
+        .item-details h4 { font-size: 14px; font-weight: 700; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .item-details p { font-size: 12px; color: var(--text-muted); line-height: 1.3; }
+        .item-amount { font-size: 14px; font-weight: 800; text-align: right; flex-shrink: 0; }
+
+        .icon-blue { background: var(--primary-light); color: var(--primary); }
+        .icon-green { background: var(--success-light); color: var(--success); }
+        .icon-orange { background: var(--warning-light); color: #d97706; }
+        .icon-red { background: var(--danger-light); color: var(--danger); }
+        .icon-purple { background: var(--purple-light); color: var(--purple); }
+
+        /* === FORM & TRANSAKSI === */
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 8px; }
+        .form-control { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid #E2E8F0; background: var(--surface); font-size: 14px; font-weight: 600; color: var(--text-main); transition: 0.2s; }
+        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
+        textarea.form-control { resize: none; line-height: 1.5; }
+
+        .btn { width: 100%; padding: 14px 16px; min-height: 44px; border-radius: var(--radius-btn); font-size: 14px; font-weight: 800; border: none; cursor: pointer; text-align: center; display: flex; justify-content: center; align-items: center; gap: 8px; transition: 0.2s; }
+        .btn:active { transform: scale(0.98); }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-outline { background: transparent; border: 2px solid #E2E8F0; color: var(--text-main); }
+
+        .category-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+        .cat-item { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--text-muted); cursor: pointer; text-align: center; }
+        .cat-item .cat-icon { width: 52px; height: 52px; border-radius: 16px; background: var(--bg); display: flex; justify-content: center; align-items: center; font-size: 26px; transition: 0.2s; border: 2px solid transparent; }
+        .cat-item.active .cat-icon { background: var(--primary-light); color: var(--primary); border-color: var(--primary); transform: scale(1.05); }
+
+        .tx-keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+        .tx-keypad button { background: var(--bg); border: none; border-radius: 12px; padding: 14px 0; font-size: 20px; font-weight: 700; color: var(--text-main); cursor: pointer; }
+        .tx-keypad button:active { background: var(--primary-light); }
+        .tx-quick { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-top: 8px; }
+        .tx-quick button { flex-shrink: 0; padding: 8px 16px; border-radius: 20px; background: var(--success-light); color: var(--success); border: none; font-weight: 700; cursor: pointer; }
+
+        /* === TABEL LAPORAN === */
+        .report-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .report-table th { background: var(--bg); padding: 12px; text-align: left; color: var(--text-muted); font-weight: 700; }
+        .report-table td { padding: 12px; border-bottom: 1px solid #E2E8F0; }
+
+        /* === AI EVALUATION CARD (F6) === */
+        .ai-card { background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%); border: 1px solid #e2e8f0; }
+        .ai-header { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+        .ai-score { font-size: 32px; font-weight: 800; color: var(--primary); }
+
+        /* === MODALS === */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); display: flex; justify-content: center; align-items: center; z-index: 2000; opacity: 0; pointer-events: none; transition: 0.3s; padding: 20px; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-content { background: var(--surface); width: 100%; max-width: 420px; border-radius: 24px; padding: 28px 24px; text-align: center; transform: scale(0.9); transition: 0.3s; max-height: 90vh; overflow-y: auto; }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+        .modal-content.bottom-sheet { border-radius: 24px 24px 0 0; position: absolute; bottom: 0; transform: translateY(100%); width: 100%; max-width: 480px; text-align: left; padding: 24px; }
+        .modal-overlay.active .bottom-sheet { transform: translateY(0); }
+
+        @keyframes shake { 0% { transform: rotate(-5deg); } 100% { transform: rotate(5deg); } }
+        .roast-emoji { font-size: 72px; animation: shake 0.4s infinite alternate; margin-bottom: 16px; text-align: center; }
+        .praise-emoji { font-size: 72px; margin-bottom: 16px; text-align: center; animation: float 2s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        /* === TOAST === */
+        .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-120px); background: var(--text-main); color: white; padding: 14px 24px; border-radius: 100px; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 10px; z-index: 3000; box-shadow: 0 4px 15px rgba(0,0,0,0.15); transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); width: max-content; max-width: 90%; }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+        .toast.error { background: var(--danger); }
+        .toast.success { background: var(--success); }
+        .toast.warning { background: var(--warning); color: #fff; }
+
+        /* === BOTTOM NAV & FAB === */
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; max-width: 480px; background-color: var(--surface); display: flex; justify-content: space-around; align-items: center; padding: 12px 10px 24px 10px; border-radius: 24px 24px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,0.05); z-index: 100; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--text-muted); font-size: 11px; font-weight: 700; width: 64px; cursor: pointer; transition: 0.2s; }
+        .nav-item i { font-size: 26px; }
+        .nav-item.active { color: var(--primary); }
+        .fab { width: 64px; height: 64px; background-color: var(--primary); border-radius: 50%; display: flex; justify-content: center; align-items: center; color: white; font-size: 32px; box-shadow: 0 8px 24px var(--primary-light); border: none; position: relative; top: -24px; cursor: pointer; transition: 0.2s; }
+        .fab:active { transform: scale(0.9); }
+
+        .role-chip-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+        .role-chip { background: var(--bg); border: 2px solid transparent; border-radius: 12px; padding: 10px 4px; text-align: center; cursor: pointer; font-size: 11px; font-weight: 700; }
+        .role-chip.active { border-color: var(--primary); background: var(--primary-light); color: var(--primary); }
+    </style>
+</head>
+<body>
+
+<!-- SIDEBAR KHUSUS LAPTOP / DESKTOP -->
+<aside class="desktop-sidebar">
+    <div class="sidebar-brand">🐷 DUITKU v1.3</div>
+    <div class="sidebar-item active" onclick="switchTab('dashboard')"><i class="ph-duotone ph-house"></i> Dashboard</div>
+    <div class="sidebar-item" onclick="switchTab('transaksi')"><i class="ph-duotone ph-arrows-left-right"></i> Transaksi & Mutasi</div>
+    <div class="sidebar-item" onclick="switchTab('tabungan')"><i class="ph-duotone ph-piggy-bank"></i> Tabungan & Target</div>
+    <div class="sidebar-item" onclick="switchTab('hutang')"><i class="ph-duotone ph-handshake"></i> Hutang & Piutang</div>
+    <div class="sidebar-item" onclick="switchTab('laporan')"><i class="ph-duotone ph-chart-pie-slice"></i> Laporan Akuntansi</div>
+    <div class="sidebar-item" onclick="switchTab('profil')"><i class="ph-duotone ph-user-circle"></i> Profil, Keluarga & DB</div>
+</aside>
+
+<div id="app">
+    <!-- OFFLINE SYNC BADGE (F2 & F9) -->
+    <div id="offlineBadge" onclick="syncOfflineQueue()"><i class="ph-bold ph-wifi-slash"></i> <span id="offlineBadgeText">📴 0 Menunggu Sinkronisasi</span></div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="toast">
+        <i class="ph-bold ph-info" id="toastIcon" style="font-size:20px;"></i>
+        <span id="toastMsg">Pesan Sistem</span>
+    </div>
+
+    <!-- LOGIN PIN SCREEN (BAGIAN 3.5 & F9) -->
+    <div id="loginScreen">
+        <h2 style="font-size:24px; font-weight:800; color:var(--primary);">DUITKU v1.3</h2>
+        <p style="font-size:14px; color:var(--text-muted); margin-top:8px;">Pilih Identitas & Masukkan PIN 6 Digit</p>
+
+        <div class="avatar-grid" id="loginAvatars">
+            <div class="avatar-option selected" onclick="selectLoginUser(this, 'USR-1', 'Sandi', '👨', 'Ayah', 50000)">👨<span style="font-size:12px; font-weight:700; color:var(--text-main); margin-top:4px;">Sandi</span></div>
+            <div class="avatar-option" onclick="selectLoginUser(this, 'USR-2', 'Istri', '👩', 'Ibu', 100000)">👩<span style="font-size:12px; font-weight:700; color:var(--text-main); margin-top:4px;">Ibu</span></div>
+            <div class="avatar-option" onclick="selectLoginUser(this, 'USR-3', 'Rafa', '🧒', 'Anak', 15000)">🧒<span style="font-size:12px; font-weight:700; color:var(--text-main); margin-top:4px;">Anak</span></div>
+            <div class="avatar-option" onclick="selectLoginUser(this, 'USR-4', 'Sandi', '🧑', 'Personal', 75000)">🧑<span style="font-size:12px; font-weight:700; color:var(--text-main); margin-top:4px;">Personal</span></div>
+        </div>
+
+        <div class="pin-dots" id="pinDots">
+            <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+            <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+        </div>
+
+        <div class="keypad">
+            <button class="key-btn" onclick="pressPin('1')">1</button>
+            <button class="key-btn" onclick="pressPin('2')">2</button>
+            <button class="key-btn" onclick="pressPin('3')">3</button>
+            <button class="key-btn" onclick="pressPin('4')">4</button>
+            <button class="key-btn" onclick="pressPin('5')">5</button>
+            <button class="key-btn" onclick="pressPin('6')">6</button>
+            <button class="key-btn" onclick="pressPin('7')">7</button>
+            <button class="key-btn" onclick="pressPin('8')">8</button>
+            <button class="key-btn" onclick="pressPin('9')">9</button>
+            <button class="key-btn" onclick="pressPin('C')"><i class="ph-bold ph-backspace"></i></button>
+            <button class="key-btn" onclick="pressPin('0')">0</button>
+            <button class="key-btn" style="color:var(--primary);" onclick="pressPin('OK')">✓</button>
+        </div>
+        <p style="font-size:11px; color:var(--text-muted); margin-top:16px;">PIN Default Awal: <b>123456</b> · Auto-Lock Aktif</p>
+    </div>
+
+    <!-- HEADER GLOBAL -->
+    <header>
+        <div class="user-info" onclick="switchTab('profil')">
+            <div class="avatar" id="headerAvatar">👨</div>
+            <div class="user-text">
+                <h1 id="headerName">Halo, Sandi!</h1>
+                <p id="headerRole">👨 Sandi · Ayah · Keuangan Saya</p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <div class="notif-bell" onclick="openModal('notifCenterModal')">
+                <i class="ph-duotone ph-bell"></i>
+                <div class="notif-badge" id="notifDotBadge"></div>
+            </div>
+            <i class="ph-duotone ph-gear icon-blue" style="font-size: 28px; cursor:pointer;" onclick="switchTab('profil')"></i>
+        </div>
+    </header>
+
+    <!-- ==================== VIEW 1: DASHBOARD ==================== -->
+    <main id="view-dashboard" class="page-view active">
+        <!-- F3: Kekayaan Neto -->
+        <div class="card balance-card">
+            <p style="font-size:14px; opacity:0.9;" id="netWorthTitle">Total Kekayaan Neto Saya</p>
+            <h2 id="netWorthDisplay">Rp 12.500.000</h2>
+            <p style="font-size:11px; opacity:0.85; margin-top:6px;" id="netWorthSub">Aset & Tabungan dikurangi Kewajiban</p>
+            <div style="position:absolute; top:-20px; right:-20px; width:120px; height:120px; background:rgba(255,255,255,0.1); border-radius:50%;"></div>
+        </div>
+
+        <!-- F1: Jatah Harian Guard -->
+        <div class="card budget-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+                <div>
+                    <h3 style="font-size:14px; color:var(--text-muted); margin-bottom:4px;">Sisa Jatah Hari Ini <span id="budgetMoodEmoji">😊</span></h3>
+                    <div class="amount" id="remainingBudget">Rp 35.000</div>
+                </div>
+                <div class="timer-badge">
+                    <i class="ph-bold ph-clock"></i> Reset: <span id="timerCountdown">00:00:00</span>
+                </div>
+            </div>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="budgetProgressFill" style="width: 30%;"></div>
+            </div>
+            <div style="font-size:13px; font-weight:600; color:var(--text-muted); display:flex; justify-content:space-between;">
+                <span id="spentBudget">Terpakai: Rp 15.000</span>
+                <span id="limitBudget">Limit: Rp 50.000</span>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:16px;">
+                <button class="btn btn-outline" style="padding:8px; font-size:12px;" onclick="openBudgetHistoryModal()">📅 Riwayat 30 Hari</button>
+                <button class="btn btn-outline" style="padding:8px; font-size:12px; border-color:var(--danger-light); color:var(--danger);" onclick="simulateManualRoast()">🚨 Uji Peringatan Boros</button>
+            </div>
+        </div>
+
+        <!-- F6: Grafik Analitik Ganda -->
+        <div class="card">
+            <div class="section-title"><span>Grafik Keuangan Mingguan</span></div>
+            <p style="font-size:12px; font-weight:700; color:var(--text-muted); text-align:center; margin-bottom:8px;">Diagram Pemasukan vs Pengeluaran</p>
+            <div style="height: 180px; margin-bottom: 24px;"><canvas id="barChart"></canvas></div>
+            <hr style="border:0; border-top:1px dashed #E2E8F0; margin-bottom:20px;">
+            <p style="font-size:12px; font-weight:700; color:var(--text-muted); text-align:center; margin-bottom:8px;">Grafik Garis Tren Saldo (Arus Kas)</p>
+            <div style="height: 180px;"><canvas id="lineChart"></canvas></div>
+        </div>
+
+        <!-- F6: Evaluasi AI Bulanan Gemini + Ke Mana Uangku Pergi -->
+        <div class="card ai-card">
+            <div class="section-title" style="margin-bottom:8px;">
+                <span>✨ Evaluasi AI Gemini</span>
+                <button class="btn btn-primary" style="width:auto; padding:6px 12px; font-size:11px;" onclick="runAiEvaluationNow()">🔍 Evaluasi Sekarang</button>
+            </div>
+            <div class="ai-header">
+                <div class="ai-score" id="aiGradeBadge">B+</div>
+                <div style="font-size:28px;" id="aiMoodBadge">🙂</div>
+                <div style="font-size:12px; color:var(--text-main); font-weight:600;" id="aiSummaryText">Disiplin jatah harian membaik, tapi pengeluaran jajan/kopi masih bisa ditekan.</div>
+            </div>
+            <div id="aiStrategiesBox" style="font-size:12px; color:var(--text-main); background:var(--surface); padding:12px; border-radius:12px; margin-bottom:12px;">
+                <b>🎯 Strategi ke Depan:</b>
+                <ul id="aiStrategiesList" style="padding-left:18px; margin-top:6px; line-height:1.5;">
+                    <li>Kurangi kopi/jajan luar 50% bulan depan.</li>
+                    <li>Sisihkan minimal 10% pemasukan ke target tabungan utama.</li>
+                </ul>
+            </div>
+            <hr style="border:0; border-top:1px dashed #cbd5e1; margin:12px 0;">
+            <div id="dailyAIInsight">
+                <span style="font-size:11px; font-weight:800; color:var(--primary); background:var(--primary-light); padding:4px 8px; border-radius:6px;">Insight Harian AI</span>
+                <p id="dailyAIText" style="font-size:12px; color:var(--text-main); margin-top:8px; font-weight:600; line-height:1.5;">Mengambil analisis harian...</p>
+            </div>
+        </div>
+
+        <!-- F3: Akun & Dompet Ringkas -->
+        <div class="card">
+            <div class="section-title">
+                <span>Dompet & Rekening</span>
+                <button onclick="openModal('addAccountModal')" style="border:none; background:none; color:var(--primary); font-weight:700; cursor:pointer;">+ Tambah Akun</button>
+            </div>
+            <div class="item-list" id="dashboardAccountList">
+                <div class="item-row" onclick="openReconcileModal('ACC-1', 'BCA Keluarga', 8000000)">
+                    <div class="item-icon icon-blue">🏦</div>
+                    <div class="item-details"><h4>BCA Keluarga</h4><p>Bank · COA 1102 · Shared</p></div>
+                    <div class="item-amount">Rp 8.000.000</div>
+                </div>
+                <div class="item-row" onclick="openReconcileModal('ACC-2', 'GoPay', 450000)">
+                    <div class="item-icon icon-green">📱</div>
+                    <div class="item-details"><h4>GoPay</h4><p>E-Wallet · COA 1201</p></div>
+                    <div class="item-amount">Rp 450.000</div>
+                </div>
+                <div class="item-row" onclick="openReconcileModal('ACC-3', 'Dompet Cash', 300000)">
+                    <div class="item-icon icon-orange">💵</div>
+                    <div class="item-details"><h4>Dompet Cash</h4><p>Cash · COA 1101</p></div>
+                    <div class="item-amount">Rp 300.000</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== VIEW 2: TRANSAKSI (F2) ==================== -->
+    <main id="view-transaksi" class="page-view">
+        <div class="card">
+            <div class="section-title" style="justify-content:center;">Catat Transaksi Baru</div>
+            <div style="display:flex; gap:8px; margin-bottom:20px;">
+                <button class="btn btn-danger" id="typeExp" onclick="setTxType('EXPENSE')" style="padding:12px;">➖ Keluar</button>
+                <button class="btn btn-outline" id="typeInc" onclick="setTxType('INCOME')" style="padding:12px;">➕ Masuk</button>
+                <button class="btn btn-outline" id="typeTrf" onclick="setTxType('TRANSFER')" style="padding:12px;">🔄 Transfer</button>
+            </div>
+
+            <!-- Custom Keypad & Calculator -->
+            <div style="background:var(--bg); border-radius:16px; padding:20px; margin-bottom:20px;">
+                <input type="text" id="txAmountDisplay" readonly value="Rp 0" style="width:100%; font-size:32px; font-weight:800; text-align:center; color:var(--primary); border:none; background:transparent; outline:none;">
+                <div class="tx-quick">
+                    <button onclick="addQuickNominal(10000)">+ 10rb</button>
+                    <button onclick="addQuickNominal(20000)">+ 20rb</button>
+                    <button onclick="addQuickNominal(50000)">+ 50rb</button>
+                    <button onclick="addQuickNominal(100000)">+ 100rb</button>
+                </div>
+                <div class="tx-keypad">
+                    <button onclick="txPress('1')">1</button><button onclick="txPress('2')">2</button><button onclick="txPress('3')">3</button><button onclick="txPress('C')" style="color:var(--danger);"><i class="ph-bold ph-backspace"></i></button>
+                    <button onclick="txPress('4')">4</button><button onclick="txPress('5')">5</button><button onclick="txPress('6')">6</button><button onclick="txPress('+')" style="color:var(--primary);">+</button>
+                    <button onclick="txPress('7')">7</button><button onclick="txPress('8')">8</button><button onclick="txPress('9')">9</button><button onclick="txPress('000')">000</button>
+                    <button onclick="txPress('0')" style="grid-column: span 3;">0</button><button onclick="txCalc()" style="background:var(--primary); color:white;">=</button>
+                </div>
+            </div>
+
+            <div class="form-group" id="categoryGroup">
+                <label id="categoryGroupLabel">Kategori Pengeluaran</label>
+                <div class="category-grid" id="txCategoryGrid">
+                    <div class="cat-item active" onclick="selectCat(this, 'Makan & Minum')"><div class="cat-icon">🍔</div>Makan</div>
+                    <div class="cat-item" onclick="selectCat(this, 'Belanja Rumah')"><div class="cat-icon">🛒</div>Belanja</div>
+                    <div class="cat-item" onclick="selectCat(this, 'Transportasi')"><div class="cat-icon">🚗</div>Transport</div>
+                    <div class="cat-item" onclick="selectCat(this, 'BBM')"><div class="cat-icon">⛽</div>BBM</div>
+                    <div class="cat-item" onclick="selectCat(this, 'Listrik/Air/Internet')"><div class="cat-icon">💡</div>Tagihan</div>
+                    <div class="cat-item" onclick="selectCat(this, 'Kesehatan')"><div class="cat-icon">🏥</div>Sehat</div>
+                    <div class="cat-item" onclick="selectCat(this, 'Pendidikan')"><div class="cat-icon">🎓</div>Sekolah</div>
+                    <div class="cat-item" onclick="selectCat(this, 'Zakat/Donasi')"><div class="cat-icon">🕌</div>Donasi</div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label id="txAccountLabel">Akun Sumber / Dompet</label>
+                <select id="txAccount" class="form-control">
+                    <option value="BCA Keluarga">BCA Keluarga</option>
+                    <option value="GoPay">GoPay</option>
+                    <option value="Dompet Cash">Dompet Cash</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="txToAccountGroup" style="display:none;">
+                <label>Akun Tujuan Transfer</label>
+                <select id="txToAccount" class="form-control">
+                    <option value="Dompet Cash">Dompet Cash</option>
+                    <option value="GoPay">GoPay</option>
+                    <option value="BCA Keluarga">BCA Keluarga</option>
+                </select>
+                <label style="margin-top:12px;">Biaya Admin Transfer (Opsional, Rp)</label>
+                <input type="number" id="txAdminFee" class="form-control" placeholder="0" value="0">
+            </div>
+
+            <div class="form-group">
+                <label>Catatan / Keterangan</label>
+                <input type="text" id="txNote" class="form-control" placeholder="Misal: Makan siang, Gaji bulanan...">
+            </div>
+
+            <div class="form-group">
+                <label>Foto Struk / Bukti (Opsional — Otomatis ke Google Drive)</label>
+                <input type="file" id="txProofFile" accept="image/*" class="form-control" style="padding:10px;">
+            </div>
+
+            <div class="form-group" style="display:flex; justify-content:space-between; align-items:center;">
+                <label style="margin:0;">Jadikan Transaksi Berulang Bulanan?</label>
+                <input type="checkbox" id="txIsRecurring" style="width:20px; height:20px;">
+            </div>
+
+            <button class="btn btn-primary" style="margin-top:10px;" onclick="submitTransaction(false)"><i class="ph-bold ph-floppy-disk"></i> Simpan Transaksi</button>
+        </div>
+
+        <!-- Daftar Riwayat Transaksi & Pencarian (F2) -->
+        <div class="card">
+            <div class="section-title"><span>Riwayat Transaksi</span></div>
+            <div class="form-group">
+                <input type="text" id="txSearchInput" class="form-control" placeholder="🔍 Cari catatan, kategori, atau akun..." oninput="renderTransactionHistory()">
+            </div>
+            <div class="item-list" id="txHistoryList"></div>
+        </div>
+    </main>
+
+    <!-- ==================== VIEW 3: TABUNGAN (F10) ==================== -->
+    <main id="view-tabungan" class="page-view">
+        <div class="card balance-card" style="background: linear-gradient(135deg, var(--purple), #9370DB);">
+            <p style="font-size:13px; opacity:0.9;">Total Tabungan Terkumpul</p>
+            <h2 id="totalSavingsDisplay">Rp 4.150.000</h2>
+        </div>
+
+        <div class="card">
+            <div class="section-title">
+                <span>🐷 Target & Celengan Aktif</span>
+                <button class="btn-primary" style="width:auto; padding:8px 16px; font-size:12px; border-radius:20px;" onclick="openModal('addTabunganModal')">+ Target Baru</button>
+            </div>
+            <div class="item-list" id="savingsListContainer"></div>
+        </div>
+    </main>
+
+    <!-- ==================== VIEW 4: HUTANG & PIUTANG (F4) ==================== -->
+    <main id="view-hutang" class="page-view">
+        <div class="card">
+            <div class="section-title">
+                <span>🤝 Tagihan Hutang & Piutang</span>
+                <button class="btn-primary" style="width:auto; padding:8px 16px; font-size:12px; border-radius:20px;" onclick="openModal('addDebtModal')">+ Catat Baru</button>
+            </div>
+            <div class="item-list" id="debtListContainer"></div>
+        </div>
+    </main>
+
+    <!-- ==================== VIEW 5: LAPORAN KEUANGAN (F5) ==================== -->
+    <main id="view-laporan" class="page-view">
+        <div class="card">
+            <div class="section-title">📊 10 Laporan Akuntansi Otomatis</div>
+            <div class="form-group">
+                <label>Jenis Laporan Keuangan</label>
+                <select id="reportSelector" class="form-control" onchange="renderReportTable()">
+                    <option value="jurnal">1. Jurnal Umum (Double-Entry)</option>
+                    <option value="mutasi">2. Mutasi Transaksi</option>
+                    <option value="buku_besar">3. Buku Besar</option>
+                    <option value="neraca_saldo">4. Neraca Saldo</option>
+                    <option value="neraca_lajur">5. Neraca Lajur</option>
+                    <option value="laba_rugi">6. Laporan Laba Rugi</option>
+                    <option value="neraca">7. Neraca (Balance Sheet) ✅</option>
+                    <option value="perubahan_ekuitas">8. Perubahan Ekuitas</option>
+                    <option value="arus_kas">9. Laporan Arus Kas</option>
+                    <option value="tabungan">10. Laporan Tabungan & Target</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Periode Data</label>
+                <input type="month" id="reportMonthFilter" class="form-control" value="2026-12">
+            </div>
+            <div style="display:flex; gap:8px;">
+                <button class="btn btn-outline" style="padding:12px;" onclick="exportReportFile('pdf')">📥 Unduh PDF</button>
+                <button class="btn btn-outline" style="padding:12px;" onclick="exportReportFile('xlsx')">📊 Unduh Excel</button>
+            </div>
+        </div>
+
+        <div class="card" style="overflow-x:auto; padding:12px;" id="reportCardContainer"></div>
+    </main>
+
+    <!-- ==================== VIEW 6: PROFIL, KELUARGA & DATABASE (F7, F8, F9) ==================== -->
+    <main id="view-profil" class="page-view">
+        <div class="card" style="text-align:center;">
+            <div class="avatar" style="width:96px; height:96px; font-size:48px; margin:0 auto 12px auto;" id="profileAvatarBig">👨</div>
+            <h2 style="font-size:20px; font-weight:800; color:var(--primary);" id="profileNameBig">Sandi</h2>
+            <p style="font-size:13px; color:var(--text-muted); font-weight:600; margin-bottom:16px;" id="profileRoleBig">👨 Ayah · Keuangan Saya</p>
+
+            <input type="file" id="avatarUpload" accept="image/*" style="display:none;" onchange="handleAvatarUpload(event)">
+            <button class="btn btn-outline" style="padding:10px; margin-bottom:16px;" onclick="document.getElementById('avatarUpload').click()"><i class="ph-bold ph-camera"></i> Ganti Foto / Avatar</button>
+
+            <label style="display:block; font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:8px; text-align:left;">Pilih Peran Keluarga (Label Identitas):</label>
+            <div class="role-chip-grid" id="roleSelectorGrid">
+                <div class="role-chip active" onclick="selectProfileRole(this, '👨', 'Ayah')">👨<br>Ayah</div>
+                <div class="role-chip" onclick="selectProfileRole(this, '👩', 'Ibu')">👩<br>Ibu</div>
+                <div class="role-chip" onclick="selectProfileRole(this, '🧒', 'Anak')">🧒<br>Anak</div>
+                <div class="role-chip" onclick="selectProfileRole(this, '🧑', 'Personal')">🧑<br>Personal</div>
+                <div class="role-chip" onclick="selectProfileRole(this, '✏️', 'Kustom')">✏️<br>Kustom</div>
+            </div>
+        </div>
+
+        <!-- Pengaturan Jatah & Sifat AI (F1, F7, F10) -->
+        <div class="card">
+            <div class="section-title">⚙️ Pengaturan Jatah, Sifat AI & Keamanan</div>
+            <div class="form-group">
+                <label>Limit Jatah Harian Default (Rp)</label>
+                <input type="text" id="settingLimit" class="form-control" value="Rp 50.000" onkeyup="formatRupiahInput(this)">
+            </div>
+            <div class="form-group">
+                <label>Level Teguran Boros (Roast Level)</label>
+                <select id="settingRoastLevel" class="form-control">
+                    <option value="Santai">Santai (Sopan & Mengingatkan)</option>
+                    <option value="Pedas" selected>Pedas (Rekomendasi)</option>
+                    <option value="Brutal">Brutal (Keras & Blak-blakan)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Level Pujian Tabungan (Praise Level)</label>
+                <select id="settingPraiseLevel" class="form-control">
+                    <option value="Kalem">Kalem</option>
+                    <option value="Heboh" selected>Heboh (Banyak Konfeti)</option>
+                    <option value="Super Heboh">Super Heboh</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Auto-Lock Layar Saat Tidak Disentuh</label>
+                <select id="settingAutoLock" class="form-control">
+                    <option value="1">1 Menit</option>
+                    <option value="5" selected>5 Menit (Default)</option>
+                    <option value="15">15 Menit</option>
+                    <option value="0">Mati</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" onclick="saveProfileSettings()">Simpan Preferensi</button>
+        </div>
+
+        <!-- Anggota Keluarga (F7) -->
+        <div class="card">
+            <div class="section-title">
+                <span>👨‍👩‍👧 Anggota Keluarga</span>
+                <button class="btn btn-outline" style="width:auto; padding:6px 12px; font-size:12px;" onclick="openModal('addMemberModal')">+ Tambah Anggota</button>
+            </div>
+            <div class="item-list" id="familyMemberList"></div>
+        </div>
+
+        <!-- Database Manager (F8) -->
+        <div class="card">
+            <div class="section-title">🗄️ Database Manager (Google Sheets)</div>
+            <div style="margin-bottom:16px;">
+                <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-bottom:6px;">
+                    <span id="dbActiveName">Duitku-2026-1 (Aktif)</span>
+                    <span id="dbCapacityPct" style="color:var(--success);">12% Terpakai</span>
+                </div>
+                <div class="progress-bar-bg"><div class="progress-bar-fill" id="dbCapacityBar" style="width:12%; background:var(--success);"></div></div>
+                <p id="dbCapacityDesc" style="font-size:11px; color:var(--text-muted);">1,2 Juta dari batas 10 Juta Sel Google Sheets.</p>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+                <button class="btn btn-outline" onclick="triggerDbAction('db.createAuto')"><i class="ph-bold ph-copy"></i> Pilihan A: Auto-Clone DB Kosong Baru</button>
+                <button class="btn btn-outline" onclick="openModal('manualDbModal')"><i class="ph-bold ph-link"></i> Pilihan B: Tambah DB dari Link Manual</button>
+                <button class="btn btn-outline" onclick="triggerBackupNow()"><i class="ph-bold ph-cloud-arrow-up"></i> Backup Spreadsheet Sekarang</button>
+            </div>
+        </div>
+
+        <!-- Koneksi Server Back-End Apps Script -->
+        <div class="card">
+            <div class="section-title">🔌 Koneksi Server Back-End (Apps Script)</div>
+            <div class="form-group">
+                <label>URL Web App Google Apps Script</label>
+                <input type="text" id="cfgApiUrl" class="form-control" placeholder="https://script.google.com/macros/s/.../exec">
+            </div>
+            <div class="form-group">
+                <label>API Key (Sesuai Tab Config di Sheets)</label>
+                <input type="password" id="cfgApiKey" class="form-control" placeholder="Masukkan API Key...">
+            </div>
+            <button class="btn btn-success" style="margin-bottom:8px;" onclick="saveServerConfig()">Simpan Koneksi & Sinkronkan</button>
+            <button class="btn btn-outline" style="color:var(--danger); border-color:var(--danger-light);" onclick="lockAppNow()"><i class="ph-bold ph-lock"></i> Kunci Aplikasi (Logout PIN)</button>
+        </div>
+    </main>
+
+    <!-- ==================== KUMPULAN MODAL ==================== -->
+
+    <!-- Modal FAB Aksi Cepat -->
+    <div class="modal-overlay" id="fabModal">
+        <div class="modal-content bottom-sheet" style="padding:24px;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
+                <h3 style="font-size:18px; font-weight:800;">Pilih Aksi Cepat</h3>
+                <i class="ph-bold ph-x" style="font-size:24px; cursor:pointer;" onclick="closeModal('fabModal')"></i>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                <button class="btn btn-danger" onclick="closeModal('fabModal'); switchTab('transaksi'); setTxType('EXPENSE');">➖ Pengeluaran</button>
+                <button class="btn btn-success" onclick="closeModal('fabModal'); switchTab('transaksi'); setTxType('INCOME');">➕ Pemasukan</button>
+                <button class="btn btn-primary" onclick="closeModal('fabModal'); switchTab('transaksi'); setTxType('TRANSFER');">🔄 Transfer</button>
+                <button class="btn" style="background:var(--purple); color:white;" onclick="closeModal('fabModal'); switchTab('tabungan');">🐷 Nabung</button>
+                <button class="btn btn-warning" style="grid-column:span 2;" onclick="closeModal('fabModal'); switchTab('hutang');">🤝 Hutang / Piutang</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pusat Notifikasi -->
+    <div class="modal-overlay" id="notifCenterModal">
+        <div class="modal-content bottom-sheet" style="padding:0; background:var(--bg); max-height:85vh;">
+            <div style="background:var(--surface); padding:20px; border-radius:24px 24px 0 0; position:sticky; top:0; z-index:2; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0;">
+                <h3 style="font-size:16px; font-weight:800;">🔔 Pusat Notifikasi</h3>
+                <i class="ph-bold ph-x" style="font-size:20px; cursor:pointer;" onclick="closeModal('notifCenterModal')"></i>
+            </div>
+            <div class="item-list" style="padding:20px; overflow-y:auto;" id="notifListContainer"></div>
+        </div>
+    </div>
+
+    <!-- Modal Tagihan WhatsApp -->
+    <div class="modal-overlay" id="waTagihModal">
+        <div class="modal-content bottom-sheet">
+            <div style="display:flex; justify-content:space-between; margin-bottom:16px;">
+                <h3 style="font-size:16px; font-weight:800; color:var(--success);"><i class="ph-bold ph-whatsapp-logo"></i> Tagih via WhatsApp</h3>
+                <i class="ph-bold ph-x" style="font-size:20px; cursor:pointer;" onclick="closeModal('waTagihModal')"></i>
+            </div>
+            <div class="form-group"><label>Nomor WhatsApp Tujuan (Mulai dengan 62)</label><input type="text" id="waPhoneTarget" class="form-control" value="6281234567890"></div>
+            <div class="form-group"><label>Template Pesan Otomatis</label><textarea id="waMessageTemplate" class="form-control" style="height:140px; font-size:13px;"></textarea></div>
+            <button class="btn btn-success" onclick="sendWhatsAppMessage()"><i class="ph-bold ph-paper-plane-tilt"></i> Buka WhatsApp & Kirim</button>
+        </div>
+    </div>
+
+    <!-- Modal Peringatan Boros (Roast - F1) -->
+    <div class="modal-overlay" id="roastModal">
+        <div class="modal-content">
+            <div class="roast-emoji">😡🔥</div>
+            <h3 style="color:var(--danger); font-size:22px; font-weight:800; margin-bottom:8px;">STOP! KAMU BOROS!</h3>
+            <p id="roastText" style="font-size:14px; color:var(--text-main); font-weight:600; margin-bottom:24px; line-height:1.6;">"Serius mau beli ini? Jatah harianmu bakal minus!"</p>
+            <div style="display:flex; flex-direction:column; gap:12px;">
+                <button class="btn btn-outline" style="border-color:var(--danger); color:var(--danger);" onclick="confirmForceOverspend()">Tetap Lanjut 😔 (Tetap Simpan & Catat)</button>
+                <button class="btn btn-danger" onclick="closeModal('roastModal'); showToast('Bagus, dompetmu selamat! 🙌', 'success')">Batal, Aku Tobat 🙏</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Pujian Tabungan (Praise - F10) -->
+    <div class="modal-overlay" id="praiseModal">
+        <div class="modal-content">
+            <div class="praise-emoji">🐷🎉</div>
+            <h3 style="color:var(--success); font-size:22px; font-weight:800; margin-bottom:8px;">CELENGAN MAKIN GENDUT!</h3>
+            <p id="praiseText" style="font-size:14px; color:var(--text-main); font-weight:600; margin-bottom:24px; line-height:1.6;">Mantap! Setoran berhasil masuk.</p>
+            <button class="btn btn-success" onclick="closeModal('praiseModal')">Lanjut Semangat! 🚀</button>
+        </div>
+    </div>
+
+    <!-- Modal Tarik Tabungan Sedih (Sad - F10) -->
+    <div class="modal-overlay" id="sadModal">
+        <div class="modal-content">
+            <div style="font-size:72px; margin-bottom:16px; text-align:center;">🥺</div>
+            <h3 style="color:var(--danger); font-size:20px; font-weight:800; margin-bottom:8px;">YAKIN MAU DITARIK?</h3>
+            <p id="sadGoalText" style="font-size:13px; color:var(--text-main); font-weight:600; margin-bottom:16px;">Kalau kamu tarik sekarang, targetmu akan mundur lho.</p>
+            <div class="form-group" style="text-align:left;"><label>Nominal Penarikan (Rp)</label><input type="number" id="withdrawAmountInput" class="form-control" placeholder="50000"></div>
+            <div class="form-group" style="text-align:left;"><label>Alasan Penarikan (Wajib)</label><input type="text" id="withdrawReasonInput" class="form-control" placeholder="Misal: Keperluan mendadak..."></div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <button class="btn btn-outline" style="border-color:var(--danger); color:var(--danger);" onclick="submitSavingWithdraw()">Tetap Tarik</button>
+                <button class="btn btn-primary" onclick="closeModal('sadModal')">Nggak Jadi 💪</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Akun (F3) -->
+    <div class="modal-overlay" id="addAccountModal">
+        <div class="modal-content bottom-sheet">
+            <div class="section-title">Tambah Akun / Dompet<i class="ph-bold ph-x" style="cursor:pointer;" onclick="closeModal('addAccountModal')"></i></div>
+            <div class="form-group"><label>Nama Akun</label><input type="text" id="newAccName" class="form-control" placeholder="Misal: BCA Utama, SeaBank, DANA"></div>
+            <div class="form-group"><label>Jenis Akun</label><select id="newAccType" class="form-control"><option value="Bank">🏦 Bank</option><option value="E-Wallet">📱 E-Wallet</option><option value="Cash">💵 Cash</option><option value="Paylater">💳 Paylater</option><option value="Tabungan">🐷 Tabungan</option><option value="Investasi">📈 Investasi</option></select></div>
+            <div class="form-group"><label>Saldo Awal (Otomatis masuk Jurnal Pembukaan)</label><input type="number" id="newAccOpening" class="form-control" placeholder="0" value="0"></div>
+            <div class="form-group" style="display:flex; justify-content:space-between;"><label>Bagikan ke Keluarga?</label><input type="checkbox" id="newAccShared" checked style="width:20px; height:20px;"></div>
+            <button class="btn btn-primary" onclick="submitNewAccount()">Simpan Akun</button>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Target Tabungan (F10) -->
+    <div class="modal-overlay" id="addTabunganModal">
+        <div class="modal-content bottom-sheet">
+            <div class="section-title">Buat Target Celengan Baru<i class="ph-bold ph-x" style="cursor:pointer;" onclick="closeModal('addTabunganModal')"></i></div>
+            <div class="form-group"><label>Ikon Target</label><select id="newGoalIcon" class="form-control"><option value="🐷">🐷 Celengan</option><option value="💻">💻 Laptop</option><option value="📱">📱 HP</option><option value="🏍️">🏍️ Motor</option><option value="✈️">✈️ Liburan</option><option value="🕋">🕋 Umroh/Haji</option><option value="💍">💍 Nikah</option><option value="🛡️">🛡️ Dana Darurat</option><option value="🚲">🚲 Sepeda</option></select></div>
+            <div class="form-group"><label>Nama Impian (Target)</label><input type="text" id="newGoalTitle" class="form-control" placeholder="Misal: Dana Darurat / Laptop Baru"></div>
+            <div class="form-group"><label>Nominal Target (Rp)</label><input type="number" id="newGoalTarget" class="form-control" placeholder="5000000"></div>
+            <div class="form-group"><label>Akun Penyimpanan (Wajib)</label><select id="newGoalAccount" class="form-control"><option value="BCA Keluarga">BCA Keluarga</option><option value="Dompet Cash">Celengan Fisik (Cash)</option></select></div>
+            <button class="btn btn-success" onclick="submitNewSavingGoal()">Mulai Target</button>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Hutang / Piutang (F4) -->
+    <div class="modal-overlay" id="addDebtModal">
+        <div class="modal-content bottom-sheet">
+            <div class="section-title">Catat Hutang / Piutang<i class="ph-bold ph-x" style="cursor:pointer;" onclick="closeModal('addDebtModal')"></i></div>
+            <div style="display:flex; gap:8px; margin-bottom:16px;">
+                <button id="btnDebtModeOut" class="btn btn-danger" style="padding:10px;" onclick="setDebtMode('DEBT')">Saya Berhutang</button>
+                <button id="btnDebtModeIn" class="btn btn-outline" style="padding:10px;" onclick="setDebtMode('RECEIVABLE')">Saya Memberi Pinjaman</button>
+            </div>
+            <div class="form-group"><label id="debtTargetLabel">Saya Berhutang Kepada Siapa?</label><input type="text" id="newDebtParty" class="form-control" placeholder="Nama Teman / Bank / Paylater"></div>
+            <div class="form-group"><label>No. WhatsApp (Opsional untuk Pengingat)</label><input type="text" id="newDebtPhone" class="form-control" placeholder="62812..."></div>
+            <div class="form-group"><label>Total Nominal (Rp)</label><input type="number" id="newDebtAmount" class="form-control" placeholder="500000"></div>
+            <div class="form-group"><label>Tanggal Jatuh Tempo</label><input type="date" id="newDebtDue" class="form-control"></div>
+            <button class="btn btn-warning" onclick="submitNewDebt()">Simpan Catatan</button>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Anggota Keluarga (F7) -->
+    <div class="modal-overlay" id="addMemberModal">
+        <div class="modal-content bottom-sheet">
+            <div class="section-title">Tambah Anggota Keluarga<i class="ph-bold ph-x" style="cursor:pointer;" onclick="closeModal('addMemberModal')"></i></div>
+            <div class="form-group"><label>Nama Anggota</label><input type="text" id="newMemberName" class="form-control" placeholder="Misal: Istri / Rafa"></div>
+            <div class="form-group"><label>Peran Keluarga</label><select id="newMemberRole" class="form-control"><option value="👩|Ibu">👩 Ibu / Istri</option><option value="🧒|Anak">🧒 Anak</option><option value="👨|Ayah">👨 Ayah</option><option value="🧑|Anggota">🧑 Anggota Lain</option></select></div>
+            <div class="form-group"><label>PIN Pribadi Awal (6 Digit)</label><input type="password" id="newMemberPin" maxlength="6" class="form-control" value="123456"></div>
+            <div class="form-group"><label>Jatah Harian Default (Rp)</label><input type="number" id="newMemberLimit" class="form-control" value="25000"></div>
+            <button class="btn btn-primary" onclick="submitNewMember()">Simpan Anggota (Wajib PIN Keluarga)</button>
+        </div>
+    </div>
+
+    <!-- Modal Tambah DB Manual (F8) -->
+    <div class="modal-overlay" id="manualDbModal">
+        <div class="modal-content bottom-sheet">
+            <div class="section-title">Tambah Database dari Link<i class="ph-bold ph-x" style="cursor:pointer;" onclick="closeModal('manualDbModal')"></i></div>
+            <div class="form-group"><label>Link atau ID Google Spreadsheet Kosong (Skema v1.3)</label><input type="text" id="manualDbLink" class="form-control" placeholder="https://docs.google.com/spreadsheets/d/..."></div>
+            <button class="btn btn-primary" onclick="submitManualDb()">Validasi & Daftarkan</button>
+        </div>
+    </div>
+
+    <!-- BOTTOM NAVIGATION (MOBILE) -->
+    <nav class="bottom-nav">
+        <div class="nav-item active" onclick="switchTab('dashboard', this)"><i class="ph-duotone ph-house"></i><span>Home</span></div>
+        <div class="nav-item" onclick="switchTab('transaksi', this)"><i class="ph-duotone ph-arrows-left-right"></i><span>Trans</span></div>
+        <button class="fab" onclick="openModal('fabModal')"><i class="ph-bold ph-plus"></i></button>
+        <div class="nav-item" onclick="switchTab('tabungan', this)"><i class="ph-duotone ph-piggy-bank"></i><span>Nabung</span></div>
+        <div class="nav-item" onclick="switchTab('laporan', this)"><i class="ph-duotone ph-chart-pie-slice"></i><span>Laporan</span></div>
+    </nav>
+</div>
+
+<script>
+    // =========================================================================
+    // 1. KONFIGURASI DEFAULT & STATE APLIKASI
+    // =========================================================================
+    const DEFAULT_API_URL = "https://script.google.com/macros/s/AKfycbyJLYQED1cKeXuB9pNV-XNh7PlQeohFfSZIapOK4Ki9JsjTOHITUkkie_GS15MXSpluWg/exec";
+
+    let appState = {
+        apiUrl: localStorage.getItem('duitku_api_url') || DEFAULT_API_URL,
+        apiKey: localStorage.getItem('duitku_api_key') || '',
+        token: localStorage.getItem('duitku_session_token') || '',
+        familyName: 'Keluarga Sandi',
+        mode: 'PERSONAL',
+        user: { id: 'USR-1', name: 'Sandi', avatar: '👨', role: 'Ayah', limit: 50000, spent: 15000, autoLockMinutes: 5 },
+        txBuffer: '0',
+        activeTxType: 'EXPENSE',
+        debtMode: 'DEBT',
+        selectedCategory: 'Makan & Minum',
+        activeWithdrawGoalId: '',
+        accounts: [
+            { id: 'ACC-1', name: 'BCA Keluarga', type: 'Bank', coa_code: '1102', current_balance: 8000000, is_shared: 'TRUE' },
+            { id: 'ACC-2', name: 'GoPay', type: 'E-Wallet', coa_code: '1201', current_balance: 450000, is_shared: 'TRUE' },
+            { id: 'ACC-3', name: 'Dompet Cash', type: 'Cash', coa_code: '1101', current_balance: 300000, is_shared: 'TRUE' }
+        ],
+        transactions: [
+            { id: 'TX-DEMO-1', tx_date: '2026-12-02', tx_time: '08:30:00', type: 'EXPENSE', amount: 15000, category_name: 'Makan & Minum', account_name: 'GoPay', note: 'Sarapan & Kopi', user_label: '👨 Sandi · Ayah' },
+            { id: 'TX-DEMO-2', tx_date: '2026-12-01', tx_time: '10:00:00', type: 'INCOME', amount: 5000000, category_name: 'Gaji', account_name: 'BCA Keluarga', note: 'Pemasukan Bulanan', user_label: '👨 Sandi · Ayah' }
+        ],
+        savings: [
+            { id: 'SAV-1', title: 'Liburan Bali 2027', icon: '✈️', current_amount: 3750000, target_amount: 5000000, percentage: 75, storage_account_name: 'BCA Keluarga' },
+            { id: 'SAV-2', title: 'Sepeda Rafa', icon: '🚲', current_amount: 400000, target_amount: 1000000, percentage: 40, storage_account_name: 'Dompet Cash' }
+        ],
+        debts: [
+            { id: 'DEBT-1', debt_type: 'DEBT', counterparty: 'Pinjol Kredivo', total_amount: 1200000, remaining_amount: 1200000, due_date: '2026-12-03', phone: '' },
+            { id: 'DEBT-2', debt_type: 'RECEIVABLE', counterparty: 'Budi (Teman Kantor)', total_amount: 500000, remaining_amount: 500000, due_date: '2026-12-15', phone: '6281234567890' }
+        ],
+        members: [
+            { id: 'USR-1', name: 'Sandi', role_icon: '👨', role_label: 'Ayah', daily_limit: 50000 }
+        ],
+        offlineQueue: JSON.parse(localStorage.getItem('duitku_offline_queue') || '[]')
+    };
+
+    // =========================================================================
+    // 2. HELPER API CLIENT (SATU PINTU POST JSON ANTI-CORS)
+    // =========================================================================
+    async function callApi(action, data = {}) {
+        const payload = {
+            action: action,
+            api_key: appState.apiKey,
+            token: appState.token,
+            data: data
+        };
+        const res = await fetch(appState.apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+            redirect: 'follow'
+        });
+        const json = await res.json();
+        if (!json.ok) {
+            if (json.code === 'UNAUTHORIZED') lockAppNow();
+            throw new Error(json.error || 'Terjadi kesalahan server.');
+        }
+        return json.data;
+    }
+
+    // =========================================================================
+    // 3. SISTEM LOGIN PIN & AUTO-LOCK (BAGIAN 3.5 & 3.6)
+    // =========================================================================
+    let pinBuffer = '';
+    function selectLoginUser(el, id, name, avatar, role, limit) {
+        document.querySelectorAll('.avatar-option').forEach(opt => opt.classList.remove('selected'));
+        if (el) el.classList.add('selected');
+        appState.user = Object.assign({}, appState.user, { id, name, avatar, role, limit });
+    }
+
+    async function pressPin(val) {
+        if (val === 'C') {
+            pinBuffer = '';
+        } else if (val === 'OK') {
+            if (pinBuffer.length < 4) {
+                showToast('Masukkan PIN 6 Digit!', 'error');
+                return;
+            }
+            try {
+                // Coba login online ke Google Apps Script
+                const authRes = await callApi('auth.login', { user_id: appState.user.id, pin: pinBuffer });
+                appState.token = authRes.token;
+                localStorage.setItem('duitku_session_token', authRes.token);
+                if (authRes.user) {
+                    appState.user.name = authRes.user.name;
+                    appState.user.avatar = authRes.user.role_icon || appState.user.avatar;
+                    appState.user.role = authRes.user.role_label || appState.user.role;
+                    appState.user.limit = authRes.user.daily_limit || appState.user.limit;
+                }
+            } catch (e) {
+                // Jika offline atau backend belum diset, izinkan masuk mode cache lokal dengan PIN 123456
+                if (navigator.onLine && appState.apiKey) {
+                    showToast(e.message, 'error');
+                    pinBuffer = '';
+                    updatePinDots();
+                    return;
+                }
+            }
+            pinBuffer = '';
+            updatePinDots();
+            document.getElementById('loginScreen').style.display = 'none';
+            initAppUI();
+            syncAllDataFromServer();
+            syncOfflineQueue();
+            resetAutoLockTimer();
+            return;
+        } else {
+            if (pinBuffer.length < 6) pinBuffer += val;
+        }
+        updatePinDots();
+    }
+
+    function updatePinDots() {
+        document.querySelectorAll('.pin-dot').forEach((dot, idx) => {
+            dot.classList.toggle('filled', idx < pinBuffer.length);
+        });
+    }
+
+    function lockAppNow() {
+        document.getElementById('loginScreen').style.display = 'flex';
+        pinBuffer = '';
+        updatePinDots();
+        showToast('Aplikasi terkunci demi keamanan.', 'info');
+    }
+
+    let autoLockTimer = null;
+    function resetAutoLockTimer() {
+        if (autoLockTimer) clearTimeout(autoLockTimer);
+        const mins = Number(appState.user.autoLockMinutes || 5);
+        if (mins > 0) {
+            autoLockTimer = setTimeout(lockAppNow, mins * 60 * 1000);
+        }
+    }
+    ['click', 'touchstart', 'keydown'].forEach(evt => document.addEventListener(evt, resetAutoLockTimer));
+
+    // =========================================================================
+    // 4. SINKRONISASI DATA SERVER & OFFLINE QUEUE (UUID ANTI-DUPLIKAT)
+    // =========================================================================
+    async function syncAllDataFromServer() {
+        try {
+            const summary = await callApi('dash.summary', {});
+            appState.familyName = summary.family_name || appState.familyName;
+            appState.mode = summary.mode || 'PERSONAL';
+            if (Array.isArray(summary.accounts) && summary.accounts.length > 0) appState.accounts = summary.accounts;
+            if (Array.isArray(summary.recent_transactions)) appState.transactions = summary.recent_transactions;
+            if (Array.isArray(summary.savings) && summary.savings.length > 0) appState.savings = summary.savings;
+            if (Array.isArray(summary.debts) && summary.debts.length > 0) appState.debts = summary.debts;
+
+            if (summary.daily_budget) {
+                appState.user.limit = summary.daily_budget.limit;
+                appState.user.spent = summary.daily_budget.spent;
+            }
+
+            document.getElementById('netWorthDisplay').innerText = formatRp(summary.net_worth || 0);
+            if (summary.latest_ai) {
+                document.getElementById('aiGradeBadge').innerText = summary.latest_ai.grade || 'B+';
+                document.getElementById('aiMoodBadge').innerText = summary.latest_ai.mood || '🙂';
+                document.getElementById('aiSummaryText').innerText = summary.latest_ai.summary || '';
+            }
+            if (summary.capacity) {
+                document.getElementById('dbActiveName').innerText = summary.capacity.name + ' (Aktif)';
+                document.getElementById('dbCapacityPct').innerText = summary.capacity.percentage + '% Terpakai';
+                document.getElementById('dbCapacityBar').style.width = summary.capacity.percentage + '%';
+                document.getElementById('dbCapacityDesc').innerText = `${summary.capacity.used_cells.toLocaleString('id-ID')} dari 10.000.000 sel`;
+            }
+
+            renderAllViews();
+        } catch (err) {
+            renderAllViews();
+        }
+    }
+
+    function updateOfflineBadge() {
+        const badge = document.getElementById('offlineBadge');
+        if (appState.offlineQueue.length > 0) {
+            badge.style.display = 'flex';
+            document.getElementById('offlineBadgeText').innerText = `📴 ${appState.offlineQueue.length} Menunggu Sinkronisasi`;
+        } else {
+            badge.style.display = 'none';
+        }
+        localStorage.setItem('duitku_offline_queue', JSON.stringify(appState.offlineQueue));
+    }
+
+    async function syncOfflineQueue() {
+        updateOfflineBadge();
+        if (!navigator.onLine || appState.offlineQueue.length === 0) return;
+        try {
+            const res = await callApi('tx.sync', { items: appState.offlineQueue });
+            const syncedSet = new Set(res.synced_ids || []);
+            appState.offlineQueue = appState.offlineQueue.filter(item => !syncedSet.has(item.id));
+            updateOfflineBadge();
+            if (syncedSet.size > 0) {
+                showToast(`✅ ${syncedSet.size} transaksi offline tersinkron ke Sheets!`, 'success');
+                syncAllDataFromServer();
+            }
+        } catch (e) {}
+    }
+    window.addEventListener('online', syncOfflineQueue);
+
+    // =========================================================================
+    // 5. INISIALISASI UI & NAVIGASI SPA
+    // =========================================================================
+    function initAppUI() {
+        document.getElementById('cfgApiUrl').value = appState.apiUrl;
+        document.getElementById('cfgApiKey').value = appState.apiKey;
+        renderAllViews();
+        updateOfflineBadge();
+    }
+
+    function renderAllViews() {
+        const modeTitle = appState.mode === 'FAMILY' ? `Keuangan ${appState.familyName}` : 'Keuangan Saya';
+        document.getElementById('headerAvatar').innerText = appState.user.avatar;
+        document.getElementById('headerName').innerText = `Halo, ${appState.user.name}!`;
+        document.getElementById('headerRole').innerText = `${appState.user.avatar} ${appState.user.name} · ${appState.user.role} · ${modeTitle}`;
+        document.getElementById('netWorthTitle').innerText = `Total Kekayaan Neto (${modeTitle})`;
+
+        document.getElementById('profileAvatarBig').innerText = appState.user.avatar;
+        document.getElementById('profileNameBig').innerText = appState.user.name;
+        document.getElementById('profileRoleBig').innerText = `${appState.user.avatar} ${appState.user.role} · ${modeTitle}`;
+
+        updateBudgetGuard();
+        renderAccounts();
+        renderTransactionHistory();
+        renderSavings();
+        renderDebts();
+        renderFamilyMembers();
+        renderReportTable();
+    }
+
+    function switchTab(tabId, navElement) {
+        document.querySelectorAll('.page-view').forEach(view => view.classList.remove('active'));
+        document.getElementById('view-' + tabId).classList.add('active');
+        document.querySelectorAll('.nav-item, .sidebar-item').forEach(nav => nav.classList.remove('active'));
+        if (navElement && !navElement.classList.contains('fab')) {
+            navElement.classList.add('active');
+        }
+        window.scrollTo(0, 0);
+    }
+
+    function openModal(modalId) { document.getElementById(modalId).classList.add('active'); }
+    function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
+
+    function showToast(msg, type = 'info') {
+        const toast = document.getElementById('toast');
+        const icon = document.getElementById('toastIcon');
+        document.getElementById('toastMsg').innerText = msg;
+        toast.className = `toast ${type} show`;
+        icon.className = type === 'success' ? 'ph-bold ph-check-circle' : (type === 'error' ? 'ph-bold ph-warning-circle' : 'ph-bold ph-info');
+        setTimeout(() => toast.classList.remove('show'), 3500);
+    }
+
+    // =========================================================================
+    // 6. TRANSAKSI, KALKULATOR & JATAH HARIAN GUARD (F1 & F2)
+    // =========================================================================
+    function setTxType(type) {
+        appState.activeTxType = type;
+        ['typeExp', 'typeInc', 'typeTrf'].forEach(id => document.getElementById(id).className = 'btn btn-outline');
+        const activeBtn = type === 'EXPENSE' ? 'typeExp' : (type === 'INCOME' ? 'typeInc' : 'typeTrf');
+        const activeClass = type === 'EXPENSE' ? 'btn-danger' : (type === 'INCOME' ? 'btn-success' : 'btn-primary');
+        document.getElementById(activeBtn).className = `btn ${activeClass}`;
+
+        document.getElementById('txToAccountGroup').style.display = type === 'TRANSFER' ? 'block' : 'none';
+        document.getElementById('categoryGroup').style.display = type === 'TRANSFER' ? 'none' : 'block';
+        document.getElementById('txAccountLabel').innerText = type === 'INCOME' ? 'Akun Tujuan Pemasukan' : 'Akun Sumber';
+
+        const grid = document.getElementById('txCategoryGrid');
+        if (type === 'INCOME') {
+            document.getElementById('categoryGroupLabel').innerText = 'Kategori Pemasukan';
+            appState.selectedCategory = 'Gaji';
+            grid.innerHTML = `
+                <div class="cat-item active" onclick="selectCat(this, 'Gaji')"><div class="cat-icon">💼</div>Gaji</div>
+                <div class="cat-item" onclick="selectCat(this, 'Freelance')"><div class="cat-icon">💻</div>Freelance</div>
+                <div class="cat-item" onclick="selectCat(this, 'Usaha')"><div class="cat-icon">🏪</div>Usaha</div>
+                <div class="cat-item" onclick="selectCat(this, 'Hadiah/THR')"><div class="cat-icon">🎁</div>Hadiah</div>
+                <div class="cat-item" onclick="selectCat(this, 'Investasi/Bunga')"><div class="cat-icon">📈</div>Investasi</div>
+                <div class="cat-item" onclick="selectCat(this, 'Refund')"><div class="cat-icon">🔄</div>Refund</div>
+                <div class="cat-item" onclick="selectCat(this, 'Lainnya')"><div class="cat-icon">➕</div>Lainnya</div>
+            `;
+        } else if (type === 'EXPENSE') {
+            document.getElementById('categoryGroupLabel').innerText = 'Kategori Pengeluaran';
+            appState.selectedCategory = 'Makan & Minum';
+            grid.innerHTML = `
+                <div class="cat-item active" onclick="selectCat(this, 'Makan & Minum')"><div class="cat-icon">🍔</div>Makan</div>
+                <div class="cat-item" onclick="selectCat(this, 'Belanja Rumah')"><div class="cat-icon">🛒</div>Belanja</div>
+                <div class="cat-item" onclick="selectCat(this, 'Transportasi')"><div class="cat-icon">🚗</div>Transport</div>
+                <div class="cat-item" onclick="selectCat(this, 'BBM')"><div class="cat-icon">⛽</div>BBM</div>
+                <div class="cat-item" onclick="selectCat(this, 'Listrik/Air/Internet')"><div class="cat-icon">💡</div>Tagihan</div>
+                <div class="cat-item" onclick="selectCat(this, 'Kesehatan')"><div class="cat-icon">🏥</div>Sehat</div>
+                <div class="cat-item" onclick="selectCat(this, 'Pendidikan')"><div class="cat-icon">🎓</div>Sekolah</div>
+                <div class="cat-item" onclick="selectCat(this, 'Zakat/Donasi')"><div class="cat-icon">🕌</div>Donasi</div>
+            `;
+        }
+    }
+
+    function selectCat(el, catName) {
+        document.querySelectorAll('.cat-item').forEach(i => i.classList.remove('active'));
+        el.classList.add('active');
+        appState.selectedCategory = catName;
+    }
+
+    function updateTxDisplay() {
+        if (!appState.txBuffer || appState.txBuffer === '0') {
+            document.getElementById('txAmountDisplay').value = 'Rp 0';
+            return;
+        }
+        const parts = appState.txBuffer.split('+');
+        const displayStr = parts.map(p => p ? Number(p).toLocaleString('id-ID') : '').join(' + ');
+        document.getElementById('txAmountDisplay').value = 'Rp ' + displayStr;
+    }
+
+    function txPress(val) {
+        if (val === 'C') appState.txBuffer = '0';
+        else if (appState.txBuffer === '0' && val !== '+') appState.txBuffer = val;
+        else {
+            if (val === '000' && (appState.txBuffer.endsWith('+') || appState.txBuffer === '0')) return;
+            appState.txBuffer += val;
+        }
+        updateTxDisplay();
+    }
+
+    function txCalc() {
+        const total = appState.txBuffer.split('+').reduce((a, b) => a + (Number(b) || 0), 0);
+        appState.txBuffer = String(total);
+        updateTxDisplay();
+    }
+
+    function addQuickNominal(amount) {
+        txCalc();
+        appState.txBuffer = String((Number(appState.txBuffer) || 0) + amount);
+        updateTxDisplay();
+    }
+
+    function generateUuid() {
+        return crypto.randomUUID ? crypto.randomUUID() : 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9);
+    }
+
+    async function submitTransaction(forceOverspend = false) {
+        txCalc();
+        const amount = Number(appState.txBuffer) || 0;
+        if (amount <= 0) {
+            showToast('Nominal transaksi tidak boleh kosong!', 'error');
+            return;
+        }
+
+        const projected = appState.user.spent + amount;
+        const pct = Math.round((projected / appState.user.limit) * 100);
+
+        // Pengecekan Jatah Harian (Fitur 1)
+        if (appState.activeTxType === 'EXPENSE' && !forceOverspend) {
+            if (projected > appState.user.limit) {
+                const over = projected - appState.user.limit;
+                document.getElementById('roastText').innerText = `"Serius mau beli ini? Lewat jatah Rp ${over.toLocaleString('id-ID')}! Dompetmu nangis, tabunganmu ngambek!"`;
+                openModal('roastModal');
+                return;
+            } else if (pct >= 70) {
+                showToast(`😬 Hati-hati, jatah harianmu tinggal ${formatRp(appState.user.limit - projected)}`, 'warning');
+            }
+        }
+
+        const note = document.getElementById('txNote').value;
+        const accountName = document.getElementById('txAccount').value;
+        const toAccountName = document.getElementById('txToAccount').value;
+        const adminFee = Number(document.getElementById('txAdminFee').value || 0);
+        const isRecurring = document.getElementById('txIsRecurring').checked;
+        const now = new Date();
+
+        const txPayload = {
+            id: generateUuid(),
+            tx_date: now.toISOString().slice(0, 10),
+            tx_time: now.toTimeString().slice(0, 8),
+            type: appState.activeTxType,
+            amount: amount,
+            admin_fee: adminFee,
+            category_name: appState.activeTxType === 'TRANSFER' ? 'Transfer Saldo' : appState.selectedCategory,
+            account_name: accountName,
+            to_account_name: appState.activeTxType === 'TRANSFER' ? toAccountName : '',
+            note: note,
+            is_recurring: isRecurring,
+            over_budget_ignored: forceOverspend,
+            user_label: `${appState.user.avatar} ${appState.user.name} · ${appState.user.role}`
+        };
+
+        // Update UI & state lokal seketika (Optimistic UI)
+        if (appState.activeTxType === 'EXPENSE') appState.user.spent += amount;
+        appState.transactions.unshift(txPayload);
+        appState.txBuffer = '0';
+        document.getElementById('txNote').value = '';
+        updateTxDisplay();
+        renderAllViews();
+
+        try {
+            await callApi('tx.create', txPayload);
+            showToast('✅ Transaksi tersimpan & masuk Jurnal Debit-Kredit!', 'success');
+            syncAllDataFromServer();
+        } catch (err) {
+            appState.offlineQueue.push(txPayload);
+            updateOfflineBadge();
+            showToast('📴 Tersimpan offline, akan disinkron saat online.', 'warning');
+        }
+        switchTab('dashboard');
+    }
+
+    function confirmForceOverspend() {
+        closeModal('roastModal');
+        submitTransaction(true);
+    }
+
+    function simulateManualRoast() {
+        appState.txBuffer = String(appState.user.limit + 25000);
+        document.getElementById('roastText').innerText = `"Serius mau jajan ini? Jatahmu jebol Rp 25.000! Dompetmu nangis, tabunganmu ngambek!"`;
+        openModal('roastModal');
+    }
+
+    function renderTransactionHistory() {
+        const q = (document.getElementById('txSearchInput').value || '').toLowerCase();
+        const container = document.getElementById('txHistoryList');
+        const filtered = appState.transactions.filter(t =>
+            String(t.note || '').toLowerCase().includes(q) ||
+            String(t.category_name || '').toLowerCase().includes(q) ||
+            String(t.account_name || '').toLowerCase().includes(q)
+        );
+
+        container.innerHTML = filtered.map(tx => {
+            const isInc = tx.type === 'INCOME';
+            const isTrf = tx.type === 'TRANSFER' || tx.type === 'SAVING_IN';
+            const color = isInc ? 'var(--success)' : (isTrf ? 'var(--primary)' : 'var(--danger)');
+            const sign = isInc ? '+' : (isTrf ? '⇄' : '-');
+            return `
+            <div class="item-row">
+                <div class="item-icon ${isInc ? 'icon-green' : (isTrf ? 'icon-blue' : 'icon-red')}">${isInc ? '💰' : (isTrf ? '🔄' : '💸')}</div>
+                <div class="item-details">
+                    <h4>${tx.category_name || tx.type}</h4>
+                    <p>${tx.note || 'Tanpa catatan'} · <b>${tx.account_name}</b></p>
+                    <p style="font-size:11px; margin-top:2px;">${tx.tx_date} · ${tx.user_label || ''}</p>
+                </div>
+                <div class="item-amount" style="color:${color};">${sign} ${formatRp(tx.amount)}</div>
+            </div>`;
+        }).join('');
+    }
+
+    // =========================================================================
+    // 7. BUDGET GUARD, ACCOUNTS, SAVINGS, DEBTS & REPORTS
+    // =========================================================================
+    function updateBudgetGuard() {
+        const limit = appState.user.limit;
+        const spent = appState.user.spent;
+        const rem = limit - spent;
+        const pct = limit > 0 ? (spent / limit) * 100 : 0;
+
+        document.getElementById('limitBudget').innerText = `Limit: ${formatRp(limit)}`;
+        document.getElementById('spentBudget').innerText = `Terpakai: ${formatRp(spent)}`;
+
+        const remEl = document.getElementById('remainingBudget');
+        const barEl = document.getElementById('budgetProgressFill');
+        const moodEl = document.getElementById('budgetMoodEmoji');
+
+        if (rem < 0) {
+            remEl.innerText = `- ${formatRp(Math.abs(rem))}`;
+            remEl.style.color = 'var(--danger)';
+            barEl.style.width = '100%';
+            barEl.style.backgroundColor = 'var(--danger)';
+            moodEl.innerText = '😡';
+        } else {
+            remEl.innerText = formatRp(rem);
+            barEl.style.width = `${Math.min(100, pct)}%`;
+            if (pct >= 70) {
+                remEl.style.color = 'var(--warning)';
+                barEl.style.backgroundColor = 'var(--warning)';
+                moodEl.innerText = '😬';
+            } else {
+                remEl.style.color = 'var(--success)';
+                barEl.style.backgroundColor = 'var(--success)';
+                moodEl.innerText = '😊';
+            }
+        }
+
+        const aiTextEl = document.getElementById('dailyAIText');
+        if (pct >= 100) {
+            aiTextEl.innerHTML = `<span style="color:var(--danger);">🚨 Jatah harianmu sudah lewat batas! Tahan belanja non-pokok sampai besok pukul 00:00 WIB.</span>`;
+        } else if (pct >= 70) {
+            aiTextEl.innerHTML = `<span style="color:#d97706;">😬 Pemakaian jatah sudah ${Math.round(pct)}%. Jaga ritme sampai reset tengah malam.</span>`;
+        } else {
+            aiTextEl.innerHTML = `<span style="color:var(--success);">🌟 Luar biasa! Pemakaian baru ${Math.round(pct)}%. Sisa jatah aman untuk dialokasikan ke Celengan.</span>`;
+        }
+    }
+
+    function renderAccounts() {
+        const list = document.getElementById('dashboardAccountList');
+        const selFrom = document.getElementById('txAccount');
+        const selTo = document.getElementById('txToAccount');
+        const selGoal = document.getElementById('newGoalAccount');
+
+        list.innerHTML = appState.accounts.map(acc => {
+            const icon = acc.type === 'Bank' ? '🏦' : (acc.type === 'E-Wallet' ? '📱' : (acc.type === 'Paylater' ? '💳' : '💵'));
+            const bal = Number(acc.current_balance || 0);
+            return `
+            <div class="item-row">
+                <div class="item-icon ${acc.is_liability ? 'icon-red' : 'icon-blue'}">${icon}</div>
+                <div class="item-details"><h4>${acc.name}</h4><p>${acc.type} · COA ${acc.coa_code || '1102'}</p></div>
+                <div class="item-amount" style="color:${acc.is_liability ? 'var(--danger)' : 'var(--text-main)'};">${acc.is_liability ? '-' : ''}${formatRp(bal)}</div>
+            </div>`;
+        }).join('');
+
+        const opts = appState.accounts.map(a => `<option value="${a.name}">${a.name}</option>`).join('');
+        selFrom.innerHTML = opts;
+        selTo.innerHTML = opts;
+        selGoal.innerHTML = opts;
+    }
+
+    async function submitNewAccount() {
+        const name = document.getElementById('newAccName').value.trim();
+        const type = document.getElementById('newAccType').value;
+        const opening = Number(document.getElementById('newAccOpening').value || 0);
+        const shared = document.getElementById('newAccShared').checked;
+        if (!name) return showToast('Nama akun wajib diisi!', 'error');
+
+        closeModal('addAccountModal');
+        try {
+            await callApi('acc.upsert', { name, type, opening_balance: opening, is_shared: shared });
+            showToast('✅ Akun disimpan & saldo awal masuk Jurnal!', 'success');
+            syncAllDataFromServer();
+        } catch (e) {
+            appState.accounts.push({ id: 'ACC-' + Date.now(), name, type, current_balance: opening });
+            renderAccounts();
+            showToast('Akun ditambahkan secara lokal.', 'warning');
+        }
+    }
+
+    function renderSavings() {
+        const container = document.getElementById('savingsListContainer');
+        const total = appState.savings.reduce((s, g) => s + Number(g.current_amount || 0), 0);
+        document.getElementById('totalSavingsDisplay').innerText = formatRp(total);
+
+        container.innerHTML = appState.savings.map(g => `
+            <div class="card" style="border: 2px solid var(--purple-light); padding:16px; box-shadow:none;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:12px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div class="item-icon icon-purple" style="font-size:28px;">${g.icon || '🐷'}</div>
+                        <div>
+                            <h4 style="font-size:15px; font-weight:800;">${g.title}</h4>
+                            <p style="font-size:12px; color:var(--text-muted);">Di ${g.storage_account_name || 'Rekening'} · ${g.percentage >= 100 ? '🏆 Tercapai' : '🔥 On Track'}</p>
+                        </div>
+                    </div>
+                    <div style="font-size:16px; font-weight:800; color:var(--purple);">${g.percentage || 0}%</div>
+                </div>
+                <div class="progress-bar-bg" style="height:8px;"><div class="progress-bar-fill" style="width:${g.percentage || 0}%; background:var(--purple);"></div></div>
+                <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:16px;">
+                    <span>Terkumpul: ${formatRp(g.current_amount || 0)}</span>
+                    <span>Target: ${formatRp(g.target_amount || 0)}</span>
+                </div>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn btn-success" style="padding:10px;" onclick="depositToGoal('${g.id}', '${g.title}', 50000)"><i class="ph-bold ph-plus"></i> Setor Rp 50rb</button>
+                    <button class="btn btn-outline" style="padding:10px;" onclick="openWithdrawGoalModal('${g.id}', '${g.title}')"><i class="ph-bold ph-minus"></i> Tarik</button>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    async function submitNewSavingGoal() {
+        const icon = document.getElementById('newGoalIcon').value;
+        const title = document.getElementById('newGoalTitle').value.trim();
+        const target = Number(document.getElementById('newGoalTarget').value || 0);
+        const accName = document.getElementById('newGoalAccount').value;
+        if (!title) return showToast('Nama target wajib diisi!', 'error');
+
+        closeModal('addTabunganModal');
+        try {
+            await callApi('saving.upsert', { icon, title, target_amount: target, storage_account_name: accName });
+            showToast('🎯 Target tabungan baru berhasil dibuat!', 'success');
+            syncAllDataFromServer();
+        } catch (e) {
+            appState.savings.push({ id: 'SAV-' + Date.now(), icon, title, current_amount: 0, target_amount: target, percentage: 0, storage_account_name: accName });
+            renderSavings();
+        }
+    }
+
+    async function depositToGoal(goalId, title, amount) {
+        try {
+            const res = await callApi('saving.deposit', { saving_id: goalId, amount: amount });
+            document.getElementById('praiseText').innerText = res.praise ? res.praise.message : `Hebat ${appState.user.name}! Setoran Rp ${amount.toLocaleString('id-ID')} masuk ke "${title}"!`;
+            openModal('praiseModal');
+            syncAllDataFromServer();
+        } catch (e) {
+            const goal = appState.savings.find(g => g.id === goalId);
+            if (goal) {
+                goal.current_amount += amount;
+                goal.percentage = goal.target_amount > 0 ? Math.min(100, Math.round((goal.current_amount / goal.target_amount) * 100)) : 100;
+            }
+            renderSavings();
+            document.getElementById('praiseText').innerText = `🐷💪 Celengan "${title}" makin gendut! +Rp ${amount.toLocaleString('id-ID')} berhasil diamankan!`;
+            openModal('praiseModal');
+        }
+    }
+
+    function openWithdrawGoalModal(goalId, title) {
+        appState.activeWithdrawGoalId = goalId;
+        document.getElementById('sadGoalText').innerText = `Kalau kamu tarik dana dari "${title}", targetmu bakal mundur lho. Beneran butuh?`;
+        openModal('sadModal');
+    }
+
+    async function submitSavingWithdraw() {
+        const amt = Number(document.getElementById('withdrawAmountInput').value || 0);
+        const reason = document.getElementById('withdrawReasonInput').value.trim();
+        if (amt <= 0 || !reason) return showToast('Nominal dan alasan penarikan wajib diisi!', 'error');
+
+        closeModal('sadModal');
+        try {
+            await callApi('saving.withdraw', { saving_id: appState.activeWithdrawGoalId, amount: amt, reason: reason });
+            showToast('Penarikan tabungan dicatat.', 'warning');
+            syncAllDataFromServer();
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    function renderDebts() {
+        const container = document.getElementById('debtListContainer');
+        container.innerHTML = appState.debts.map(d => {
+            const isDebt = d.debt_type === 'DEBT';
+            return `
+            <div class="card" style="border: 1px solid ${isDebt ? 'var(--danger)' : '#E2E8F0'}; background:${isDebt ? 'var(--danger-light)' : 'var(--surface)'}; padding:16px; box-shadow:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <span class="timer-badge" style="background:${isDebt ? 'var(--danger)' : 'var(--success-light)'}; color:${isDebt ? 'white' : 'var(--success)'};">Jatuh Tempo: ${d.due_date || '-'}</span>
+                    <span style="font-size:16px; font-weight:800; color:${isDebt ? 'var(--danger)' : 'var(--success)'};">${isDebt ? '-' : '+'} ${formatRp(d.remaining_amount)}</span>
+                </div>
+                <h4 style="font-size:15px; font-weight:800; margin-bottom:4px;">${d.counterparty}</h4>
+                <p style="font-size:12px; color:var(--text-muted); margin-bottom:14px;">${isDebt ? 'Hutang Saya' : 'Piutang (Tagihan ke Orang)'}</p>
+                <div style="display:flex; gap:8px;">
+                    <button class="btn ${isDebt ? 'btn-danger' : 'btn-primary'}" style="padding:10px;" onclick="payDebtInstallment('${d.id}', ${d.remaining_amount})">✅ Catat Lunas / Cicil</button>
+                    ${!isDebt ? `<button class="btn btn-success" style="padding:10px;" onclick="openWaTagihanModal('${d.counterparty}', ${d.remaining_amount}, '${d.due_date || ''}', '${d.phone || '6281234567890'}')"><i class="ph-bold ph-whatsapp-logo"></i> Tagih WA</button>` : ''}
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function setDebtMode(mode) {
+        appState.debtMode = mode;
+        document.getElementById('btnDebtModeOut').className = mode === 'DEBT' ? 'btn btn-danger' : 'btn btn-outline';
+        document.getElementById('btnDebtModeIn').className = mode === 'RECEIVABLE' ? 'btn btn-success' : 'btn btn-outline';
+        document.getElementById('debtTargetLabel').innerText = mode === 'DEBT' ? 'Saya Berhutang Kepada Siapa?' : 'Siapa yang Meminjam Uang Saya?';
+    }
+
+    async function submitNewDebt() {
+        const party = document.getElementById('newDebtParty').value.trim();
+        const phone = document.getElementById('newDebtPhone').value.trim();
+        const amount = Number(document.getElementById('newDebtAmount').value || 0);
+        const due = document.getElementById('newDebtDue').value;
+        if (!party || amount <= 0) return showToast('Nama dan nominal wajib diisi!', 'error');
+
+        closeModal('addDebtModal');
+        try {
+            await callApi('debt.upsert', { debt_type: appState.debtMode, counterparty: party, phone, total_amount: amount, due_date: due });
+            showToast('✅ Catatan hutang/piutang tersimpan!', 'success');
+            syncAllDataFromServer();
+        } catch (e) {
+            appState.debts.push({ id: 'DEBT-' + Date.now(), debt_type: appState.debtMode, counterparty: party, phone, remaining_amount: amount, due_date: due });
+            renderDebts();
+        }
+    }
+
+    async function payDebtInstallment(debtId, remaining) {
+        const payStr = prompt('Masukkan nominal pembayaran/pelunasan (Rp):', remaining);
+        const payAmt = Number(payStr || 0);
+        if (payAmt <= 0) return;
+        try {
+            await callApi('debt.pay', { debt_id: debtId, amount: payAmt });
+            showToast('✅ Pembayaran dicatat & masuk Jurnal!', 'success');
+            syncAllDataFromServer();
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    function openWaTagihanModal(nama, nominal, jatuhTempo, phone) {
+        document.getElementById('waPhoneTarget').value = phone || '6281234567890';
+        document.getElementById('waMessageTemplate').value =
+            `Halo ${nama},\n\nMengingatkan kembali untuk tagihan pinjaman sebesar Rp ${Number(nominal).toLocaleString('id-ID')} yang jatuh tempo pada ${jatuhTempo}.\n\nMohon konfirmasinya jika sudah ditransfer ya. Terima kasih! 🙏`;
+        openModal('waTagihModal');
+    }
+
+    function sendWhatsAppMessage() {
+        const phone = document.getElementById('waPhoneTarget').value.trim();
+        const message = encodeURIComponent(document.getElementById('waMessageTemplate').value);
+        if (!phone) return showToast('Nomor WhatsApp wajib diisi!', 'error');
+        window.open(`https://wa.me/${phone}?text=${message}`, '_blank');
+        closeModal('waTagihModal');
+    }
+
+    // =========================================================================
+    // 8. LAPORAN AKUNTANSI, PROFIL, AI & DATABASE MANAGER
+    // =========================================================================
+    async function renderReportTable() {
+        const type = document.getElementById('reportSelector').value;
+        const container = document.getElementById('reportCardContainer');
+        container.innerHTML = `<p style="text-align:center; padding:20px; font-size:13px; color:var(--text-muted);">Memuat laporan ${type.toUpperCase()}...</p>`;
+
+        try {
+            const rep = await callApi('report.get', { report_type: type });
+            if (type === 'jurnal' && rep.rows) {
+                container.innerHTML = `<table class="report-table">
+                    <thead><tr><th>Tanggal</th><th>Akun & Keterangan</th><th style="text-align:right">Debit</th><th style="text-align:right">Kredit</th></tr></thead>
+                    <tbody>${rep.rows.map(r => `<tr><td>${r.journal_date}</td><td><b>${r.coa_code} ${r.account_name}</b><br>${r.description || ''}</td><td style="text-align:right">${Number(r.debit) > 0 ? formatRp(r.debit) : '-'}</td><td style="text-align:right">${Number(r.credit) > 0 ? formatRp(r.credit) : '-'}</td></tr>`).join('')}</tbody>
+                </table>`;
+                return;
+            }
+            if (type === 'neraca' && rep.assets) {
+                container.innerHTML = `<table class="report-table">
+                    <thead><tr><th>Kode</th><th>Pos Neraca</th><th style="text-align:right">Saldo</th></tr></thead>
+                    <tbody>
+                        ${rep.assets.map(a => `<tr><td>${a.coa_code}</td><td>${a.name}</td><td style="text-align:right; font-weight:700;">${formatRp(a.current_balance)}</td></tr>`).join('')}
+                        <tr><td colspan="3" style="background:var(--bg); text-align:center; font-weight:700;">KEWAJIBAN & EKUITAS</td></tr>
+                        ${rep.liabilities.map(l => `<tr><td>${l.coa_code}</td><td>${l.name}</td><td style="text-align:right; color:var(--danger);">-${formatRp(l.current_balance)}</td></tr>`).join('')}
+                        <tr><td>3101</td><td>Ekuitas Bersih</td><td style="text-align:right; font-weight:700;">${formatRp(rep.equity)}</td></tr>
+                    </tbody>
+                </table>
+                <div style="margin-top:12px; text-align:center; font-size:14px; font-weight:800; color:var(--success);">✅ NERACA BALANCE (${formatRp(rep.total_assets)})</div>`;
+                return;
+            }
+            if (rep.raw_table && rep.raw_table.length > 0) {
+                const head = rep.raw_table[0];
+                const body = rep.raw_table.slice(1);
+                container.innerHTML = `<table class="report-table">
+                    <thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+                    <tbody>${body.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>
+                </table>`;
+                return;
+            }
+        } catch (e) {}
+
+        // Fallback tampilan lokal bila sedang offline
+        container.innerHTML = `<table class="report-table">
+            <thead><tr><th>Akun</th><th style="text-align:right">Debit</th><th style="text-align:right">Kredit</th></tr></thead>
+            <tbody>
+                <tr><td>1102 Bank BCA</td><td style="text-align:right">Rp 8.000.000</td><td style="text-align:right">-</td></tr>
+                <tr><td>3101 Saldo Awal Ekuitas</td><td style="text-align:right">-</td><td style="text-align:right">Rp 8.000.000</td></tr>
+            </tbody>
+        </table><div style="margin-top:12px; text-align:center; font-size:13px; font-weight:800; color:var(--success);">✅ NERACA BALANCE (Mode Offline Cache)</div>`;
+    }
+
+    async function exportReportFile(format) {
+        try {
+            const res = await callApi('report.export', { format: format });
+            if (res.download_url) window.open(res.download_url, '_blank');
+        } catch (e) {
+            showToast('Hubungkan Apps Script untuk mengunduh ' + format.toUpperCase(), 'warning');
+        }
+    }
+
+    async function runAiEvaluationNow() {
+        showToast('✨ Gemini AI sedang menganalisis keuanganmu...', 'info');
+        try {
+            const res = await callApi('ai.evaluate', {});
+            document.getElementById('aiGradeBadge').innerText = res.grade || 'A-';
+            document.getElementById('aiMoodBadge').innerText = res.mood || '🏆';
+            document.getElementById('aiSummaryText').innerText = res.summary || '';
+            if (Array.isArray(res.strategies)) {
+                document.getElementById('aiStrategiesList').innerHTML = res.strategies.map(s => `<li>${s}</li>`).join('');
+            }
+            showToast('✅ Evaluasi AI Gemini selesai!', 'success');
+        } catch (e) {
+            showToast('Evaluasi lokal ditampilkan.', 'info');
+        }
+    }
+
+    function selectProfileRole(el, icon, label) {
+        document.querySelectorAll('.role-chip').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
+        if (label === 'Kustom') {
+            const custom = prompt('Ketik label peran kustom (misal: Kakak, Suami, Nenek):', 'Kakak');
+            if (custom) label = custom;
+        }
+        appState.user.avatar = icon;
+        appState.user.role = label;
+        renderAllViews();
+    }
+
+    function handleAvatarUpload(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async function(e) {
+            const imgUrl = e.target.result;
+            const style = `background-image:url('${imgUrl}'); background-size:cover; background-position:center; color:transparent;`;
+            document.getElementById('headerAvatar').style = style;
+            document.getElementById('profileAvatarBig').style = style;
+            try {
+                await callApi('profile.update', { avatar_base64: imgUrl });
+                showToast('✅ Foto profil diunggah ke Google Drive!', 'success');
+            } catch (err) {
+                showToast('Foto profil diperbarui di perangkat.', 'info');
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+
+    async function saveProfileSettings() {
+        const limitVal = Number(document.getElementById('settingLimit').value.replace(/[^0-9]/g, '')) || 50000;
+        const roast = document.getElementById('settingRoastLevel').value;
+        const praise = document.getElementById('settingPraiseLevel').value;
+        const autoLock = Number(document.getElementById('settingAutoLock').value || 5);
+
+        appState.user.limit = limitVal;
+        appState.user.autoLockMinutes = autoLock;
+        resetAutoLockTimer();
+        renderAllViews();
+
+        try {
+            await callApi('profile.update', {
+                role_icon: appState.user.avatar,
+                role_label: appState.user.role,
+                daily_limit: limitVal,
+                roast_level: roast,
+                praise_level: praise,
+                auto_lock_minutes: autoLock
+            });
+            showToast('✅ Profil & preferensi tersimpan ke Cloud!', 'success');
+        } catch (e) {
+            showToast('Preferensi tersimpan di perangkat.', 'warning');
+        }
+    }
+
+    function renderFamilyMembers() {
+        const list = document.getElementById('familyMemberList');
+        list.innerHTML = appState.members.map(m => `
+            <div class="item-row">
+                <div class="item-icon icon-blue">${m.role_icon || '👨'}</div>
+                <div class="item-details"><h4>${m.name}</h4><p>${m.role_label || 'Anggota'} · Jatah ${formatRp(m.daily_limit || 50000)}/hari</p></div>
+            </div>
+        `).join('');
+    }
+
+    async function submitNewMember() {
+        const name = document.getElementById('newMemberName').value.trim();
+        const [icon, role] = document.getElementById('newMemberRole').value.split('|');
+        const pin = document.getElementById('newMemberPin').value.trim();
+        const limit = Number(document.getElementById('newMemberLimit').value || 25000);
+        if (!name) return showToast('Nama anggota wajib diisi!', 'error');
+
+        const familyPin = prompt('Masukkan 6 Digit PIN Keluarga untuk menambah anggota:');
+        if (!familyPin) return;
+
+        closeModal('addMemberModal');
+        try {
+            await callApi('user.upsert', { family_pin: familyPin, name, role_icon: icon, role_label: role, pin, daily_limit: limit });
+            showToast('✅ Anggota keluarga ditambahkan! Mode Keluarga otomatis aktif.', 'success');
+            syncAllDataFromServer();
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    async function triggerDbAction(action) {
+        const familyPin = prompt('Masukkan 6 Digit PIN Keluarga:');
+        if (!familyPin) return;
+        try {
+            showToast('⏳ Memproses database...', 'info');
+            await callApi(action, { family_pin: familyPin });
+            showToast('✅ Operasi database berhasil!', 'success');
+            syncAllDataFromServer();
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    async function submitManualDb() {
+        const link = document.getElementById('manualDbLink').value.trim();
+        const familyPin = prompt('Masukkan 6 Digit PIN Keluarga:');
+        if (!link || !familyPin) return;
+        closeModal('manualDbModal');
+        try {
+            await callApi('db.addManual', { spreadsheet_id: link, family_pin: familyPin });
+            showToast('✅ Database valid & berhasil didaftarkan sebagai DRAFT!', 'success');
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    async function triggerBackupNow() {
+        try {
+            showToast('⏳ Membuat backup ke folder Drive "Duitku Backup"...', 'info');
+            const res = await callApi('system.backup', {});
+            showToast('✅ Backup selesai: ' + res.backup_name, 'success');
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    function openBudgetHistoryModal() {
+        showToast('Streak Hemat saat ini: 5 hari berturut-turut! 🔥', 'success');
+    }
+
+    function saveServerConfig() {
+        appState.apiUrl = document.getElementById('cfgApiUrl').value.trim();
+        appState.apiKey = document.getElementById('cfgApiKey').value.trim();
+        localStorage.setItem('duitku_api_url', appState.apiUrl);
+        localStorage.setItem('duitku_api_key', appState.apiKey);
+        showToast('🔌 Konfigurasi server disimpan. Menyinkronkan...', 'success');
+        syncAllDataFromServer();
+    }
+
+    // =========================================================================
+    // 9. FORMATTER, COUNTDOWN WIB, CHARTS & SERVICE WORKER PWA
+    // =========================================================================
+    function formatRp(num) { return 'Rp ' + Number(num || 0).toLocaleString('id-ID'); }
+    function formatRupiahInput(input) {
+        const val = input.value.replace(/[^0-9]/g, '');
+        input.value = val ? 'Rp ' + Number(val).toLocaleString('id-ID') : '';
+    }
+
+    setInterval(() => {
+        const now = new Date();
+        const mid = new Date();
+        mid.setHours(24, 0, 0, 0);
+        const diff = mid - now;
+        const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / 3600000);
+        const m = Math.floor((diff % 3600000) / 60000);
+        const s = Math.floor((diff % 60000) / 1000);
+        document.getElementById('timerCountdown').innerText =
+            String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }, 1000);
+
+    setTimeout(() => {
+        const ctxBar = document.getElementById('barChart').getContext('2d');
+        new Chart(ctxBar, {
+            type: 'bar',
+            data: {
+                labels: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'],
+                datasets: [
+                    { label: 'Masuk', data: [0, 2000, 0, 0, 500, 0, 0], backgroundColor: '#5DD39E', borderRadius: 6 },
+                    { label: 'Keluar', data: [150, 420, 250, 600, 150, 300, 200], backgroundColor: '#F26D6D', borderRadius: 6 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { display: false }, x: { grid: { display: false } } } }
+        });
+
+        const ctxLine = document.getElementById('lineChart').getContext('2d');
+        new Chart(ctxLine, {
+            type: 'line',
+            data: {
+                labels: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'],
+                datasets: [{
+                    label: 'Saldo Harian (Rp)',
+                    data: [12500, 14000, 13750, 13150, 13500, 13200, 13000],
+                    borderColor: '#4FA3E3',
+                    backgroundColor: 'rgba(79, 163, 227, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+                    pointBackgroundColor: '#4FA3E3'
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { display: false }, x: { grid: { display: false } } } }
+        });
+    }, 400);
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+</script>
+</body>
+</html>
